@@ -16,6 +16,18 @@ import org.geysermc.cumulus.form.SimpleForm;
 import org.geysermc.cumulus.util.FormImage;
 import org.geysermc.floodgate.api.FloodgateApi;
 
+import io.papermc.paper.dialog.Dialog;
+import io.papermc.paper.registry.data.dialog.ActionButton;
+import io.papermc.paper.registry.data.dialog.DialogBase;
+import io.papermc.paper.registry.data.dialog.action.DialogAction;
+import io.papermc.paper.registry.data.dialog.body.DialogBody;
+import io.papermc.paper.registry.data.dialog.input.DialogInput;
+import io.papermc.paper.registry.data.dialog.type.DialogType;
+import net.kyori.adventure.text.event.ClickCallback;
+
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.bukkit.configuration.file.FileConfiguration;
+
 import java.util.*;
 
 public class PlayerTool extends JavaPlugin implements Listener {
@@ -33,6 +45,7 @@ public class PlayerTool extends JavaPlugin implements Listener {
     @Override
     public void onEnable() {
         key = new NamespacedKey(this, "tool");
+        defaults();
         getServer().getPluginManager().registerEvents(this, this);
     }
 
@@ -69,7 +82,7 @@ public class PlayerTool extends JavaPlugin implements Listener {
     }
 
     private void main(Player p) {
-        open(p, "Player Menu", List.of(
+        open(p, "Player Menu", "Support, travel, and player features.", List.of(
             new Button("Homes...", Material.OAK_DOOR, "textures/items/door_wood", () -> homes(p)),
             new Button("Warps...", Material.COMPASS, "textures/items/compass_item",
                     () -> list(p, "Warps", "warp")),
@@ -138,10 +151,28 @@ public class PlayerTool extends JavaPlugin implements Listener {
     // Bedrock players type a name; Java players get an automatic one
     private void newHome(Player p) {
         if (!FloodgateApi.getInstance().isFloodgatePlayer(p.getUniqueId())) {
-            int i = 1;
-            List<String> used = names(p, "home");
-            while (used.contains("home" + i)) i++;
-            p.performCommand("sethome home" + i);
+            try {
+                DialogBase base = DialogBase.builder(Component.text("New home"))
+                        .inputs(List.of(DialogInput.text("name", Component.text("Home name"))
+                                .initial("base").build()))
+                        .build();
+                ActionButton create = ActionButton.create(Component.text("Create"), null, 150,
+                        DialogAction.customClick((view, audience) -> {
+                            String n = view.getText("name");
+                            Bukkit.getScheduler().runTask(this, () -> {
+                                if (n != null && n.matches("[A-Za-z0-9_]{1,16}")) p.performCommand("sethome " + n);
+                                else p.sendMessage("Naam mein sirf letters, numbers ya _ rakhein.");
+                            });
+                        }, ClickCallback.Options.builder().build()));
+                ActionButton cancel = ActionButton.create(Component.text("Cancel"), null, 150, null);
+                p.showDialog(Dialog.create(f -> f.empty().base(base)
+                        .type(DialogType.multiAction(List.of(create), cancel, 1))));
+            } catch (Throwable t) {
+                int i = 1;
+                List<String> used = names(p, "home");
+                while (used.contains("home" + i)) i++;
+                p.performCommand("sethome home" + i);
+            }
             return;
         }
         FloodgateApi.getInstance().sendForm(p.getUniqueId(), CustomForm.builder()
@@ -180,18 +211,111 @@ public class PlayerTool extends JavaPlugin implements Listener {
     }
 
     private void open(Player p, String title, List<Button> buttons) {
+        open(p, title, null, buttons);
+    }
+
+    private void defaults() {
+        FileConfiguration c = getConfig();
+        c.addDefault("width", 230);
+        c.addDefault("columns", 1);
+        c.addDefault("close-button", "&cClose");
+        c.addDefault("default-label", "&f%s");
+        c.addDefault("bodies.playermenu", "&7Welcome &f%player%&7! Support, travel, and player features.");
+        c.addDefault("bodies.homes", "&7Apne saved homes. Click karke teleport ya delete karein.");
+        c.addDefault("bodies.warps", "&7Server ke warp points.");
+        c.addDefault("bodies.teleport", "&7Dusre players ko teleport request bhejein.");
+        c.addDefault("bodies.kits", "&7Available kits claim karein.");
+        c.addDefault("titles.playermenu", "&6&lPlayer Menu");
+        c.addDefault("titles.homes", "&a&lHomes");
+        c.addDefault("titles.warps", "&b&lWarps");
+        c.addDefault("titles.teleport", "&d&lTeleport");
+        c.addDefault("titles.kits", "&e&lKits");
+        c.addDefault("labels.homes", "&a&l» Homes");
+        c.addDefault("labels.warps", "&b&l» Warps");
+        c.addDefault("labels.teleport", "&d&l» Teleport");
+        c.addDefault("labels.deathback", "&c&l» Deathback");
+        c.addDefault("labels.kits", "&e&l» Kits");
+        c.addDefault("labels.spawn", "&2&l» Spawn");
+        c.addDefault("labels.mystats", "&6&l» My Stats");
+        c.addDefault("labels.back", "&7< Back");
+        c.addDefault("labels.setnewhome", "&a+ Set new home");
+        c.addDefault("labels.acceptrequest", "&a&lAccept request");
+        c.addDefault("labels.denyrequest", "&c&lDeny request");
+        c.addDefault("labels.cancelmyrequest", "&7Cancel my request");
+        c.addDefault("tooltips.homes", "&7Apne homes dekhein aur teleport karein");
+        c.addDefault("tooltips.warps", "&7Server warps par jaayein");
+        c.addDefault("tooltips.teleport", "&7Player ke paas ya use apne paas bulayein");
+        c.addDefault("tooltips.deathback", "&7Last death location par wapas jaayein");
+        c.addDefault("tooltips.kits", "&7Kits claim karein");
+        c.addDefault("tooltips.spawn", "&7Spawn par teleport");
+        c.addDefault("tooltips.mystats", "&7Apne stats dekhein");
+        c.options().copyDefaults(true);
+        saveConfig();
+    }
+
+    private Component c(String s) {
+        return LegacyComponentSerializer.legacyAmpersand().deserialize(s);
+    }
+
+    private String key(String s) {
+        return s.replaceAll("[^A-Za-z0-9]", "").toLowerCase();
+    }
+
+    private Component label(Button b) {
+        String fmt = getConfig().getString("labels." + key(b.text()));
+        if (fmt == null) fmt = getConfig().getString("default-label", "&f%s").replace("%s", b.text());
+        return c(fmt);
+    }
+
+    private Component tooltip(Button b) {
+        String t = getConfig().getString("tooltips." + key(b.text()));
+        return t == null ? null : c(t);
+    }
+
+    private ActionButton dlgButton(Component label, Component tip, Runnable run) {
+        return ActionButton.create(label, tip, getConfig().getInt("width", 230), DialogAction.customClick(
+                (view, audience) -> Bukkit.getScheduler().runTask(this, run),
+                ClickCallback.Options.builder().build()));
+    }
+
+    private boolean javaDialog(Player p, String title, String body, List<Button> buttons) {
+        try {
+            List<ActionButton> acts = new ArrayList<>();
+            for (Button b : buttons) acts.add(dlgButton(label(b), tooltip(b), b.run()));
+            String t = getConfig().getString("titles." + key(title), "&6&l" + title);
+            DialogBase.Builder base = DialogBase.builder(c(t));
+            if (body != null) base.body(List.of(DialogBody.plainMessage(c(body))));
+            ActionButton exit = ActionButton.create(c(getConfig().getString("close-button", "&cClose")),
+                    null, getConfig().getInt("width", 230), null);
+            int cols = Math.max(1, getConfig().getInt("columns", 1));
+            Dialog d = Dialog.create(f -> f.empty().base(base.build())
+                    .type(DialogType.multiAction(acts, exit, cols)));
+            p.showDialog(d);
+            return true;
+        } catch (Throwable t) {
+            getLogger().warning("Dialog failed, chest menu use hoga: " + t);
+            return false;
+        }
+    }
+
+    private void open(Player p, String title, String body, List<Button> buttons) {
         if (buttons.isEmpty()) {
             p.sendMessage(title + ": abhi kuch nahi hai.");
             return;
         }
+        String cfgBody = getConfig().getString("bodies." + key(title));
+        if (cfgBody != null) body = cfgBody;
+        final String bodyText = (body == null || body.isBlank()) ? null : body.replace("%player%", p.getName());
         if (FloodgateApi.getInstance().isFloodgatePlayer(p.getUniqueId())) {
             SimpleForm.Builder f = SimpleForm.builder().title(title);
+            if (bodyText != null) f.content(bodyText.replaceAll("&[0-9a-fk-or]", ""));
             for (Button b : buttons) f.button(b.text(), FormImage.Type.PATH, b.texture());
             f.validResultHandler(r -> Bukkit.getScheduler().runTask(this,
                     () -> buttons.get(r.clickedButtonId()).run().run()));
             FloodgateApi.getInstance().sendForm(p.getUniqueId(), f.build());
             return;
         }
+        if (javaDialog(p, title, bodyText, buttons)) return;
         List<Button> shown = buttons.subList(0, Math.min(54, buttons.size()));
         Menu menu = new Menu(shown);
         menu.inv = Bukkit.createInventory(menu, ((shown.size() + 8) / 9) * 9, Component.text(title));
