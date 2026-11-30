@@ -89,11 +89,19 @@ public class PlayerTool extends JavaPlugin implements Listener {
             new Button("Teleport...", Material.ENDER_PEARL, "textures/items/ender_pearl", () -> teleport(p)),
             new Button("Deathback...", Material.SKELETON_SKULL, "textures/items/bone",
                     () -> p.performCommand("back")),
-            new Button("Kits...", Material.CHEST, "textures/blocks/chest_front",
-                    () -> list(p, "Kits", "kit")),
+            new Button("Shop...", Material.EMERALD, "textures/items/emerald", () -> shop(p)),
             new Button("Spawn", Material.GRASS_BLOCK, "textures/blocks/grass_side_carried",
                     () -> p.performCommand("spawn")),
             new Button("My Stats", Material.BOOK, "textures/items/book_normal", () -> stats(p))));
+    }
+
+    private void shop(Player p) {
+        open(p, "Shop", List.of(
+            new Button("Shop", Material.EMERALD, "textures/items/emerald",
+                    () -> p.performCommand("shop")),
+            new Button("SellGUI", Material.GOLD_INGOT, "textures/items/gold_ingot",
+                    () -> p.performCommand("sellgui")),
+            back(() -> main(p))));
     }
 
     private void stats(Player p) {
@@ -161,7 +169,7 @@ public class PlayerTool extends JavaPlugin implements Listener {
                             String n = view.getText("name");
                             Bukkit.getScheduler().runTask(this, () -> {
                                 if (n != null && n.matches("[A-Za-z0-9_]{1,16}")) p.performCommand("sethome " + n);
-                                else p.sendMessage("Naam mein sirf letters, numbers ya _ rakhein.");
+                                else p.sendMessage("Use only letters, numbers or _ (max 16 characters).");
                             });
                         }, ClickCallback.Options.builder().build()));
                 ActionButton cancel = ActionButton.create(Component.text("Cancel"), null, 150, null);
@@ -182,7 +190,7 @@ public class PlayerTool extends JavaPlugin implements Listener {
                     String n = r.asInput(0);
                     Bukkit.getScheduler().runTask(this, () -> {
                         if (n != null && n.matches("[A-Za-z0-9_]{1,16}")) p.performCommand("sethome " + n);
-                        else p.sendMessage("Naam mein sirf letters, numbers ya _ rakhein.");
+                        else p.sendMessage("Use only letters, numbers or _ (max 16 characters).");
                     });
                 })
                 .build());
@@ -200,9 +208,9 @@ public class PlayerTool extends JavaPlugin implements Listener {
             if (other.equals(p) || !p.canSee(other)) continue;
             String n = other.getName();
             b.add(new Button(n, Material.PLAYER_HEAD, "textures/items/ender_pearl", () -> open(p, n, List.of(
-                new Button("Uske paas jao", Material.ENDER_PEARL, "textures/items/ender_pearl",
+                new Button("Go to player", Material.ENDER_PEARL, "textures/items/ender_pearl",
                         () -> p.performCommand("tpa " + n)),
-                new Button("Use yahan bulao", Material.LEAD, "textures/items/lead",
+                new Button("Bring player here", Material.LEAD, "textures/items/lead",
                         () -> p.performCommand("tpahere " + n)),
                 back(() -> teleport(p))))));
         }
@@ -221,20 +229,21 @@ public class PlayerTool extends JavaPlugin implements Listener {
         c.addDefault("close-button", "&cClose");
         c.addDefault("default-label", "&f%s");
         c.addDefault("bodies.playermenu", "&7Welcome &f%player%&7! Support, travel, and player features.");
-        c.addDefault("bodies.homes", "&7Apne saved homes. Click karke teleport ya delete karein.");
-        c.addDefault("bodies.warps", "&7Server ke warp points.");
-        c.addDefault("bodies.teleport", "&7Dusre players ko teleport request bhejein.");
-        c.addDefault("bodies.kits", "&7Available kits claim karein.");
+        c.addDefault("bodies.homes", "&7Your saved homes. Click one to teleport or delete it.");
+        c.addDefault("bodies.warps", "&7Server warp points.");
+        c.addDefault("bodies.teleport", "&7Send teleport requests to other players.");
+        c.addDefault("bodies.shop", "&7Buy and sell items.");
         c.addDefault("titles.playermenu", "&6&lPlayer Menu");
         c.addDefault("titles.homes", "&a&lHomes");
         c.addDefault("titles.warps", "&b&lWarps");
         c.addDefault("titles.teleport", "&d&lTeleport");
-        c.addDefault("titles.kits", "&e&lKits");
+        c.addDefault("titles.shop", "&e&lShop");
         c.addDefault("labels.homes", "&a&l» Homes");
         c.addDefault("labels.warps", "&b&l» Warps");
         c.addDefault("labels.teleport", "&d&l» Teleport");
         c.addDefault("labels.deathback", "&c&l» Deathback");
-        c.addDefault("labels.kits", "&e&l» Kits");
+        c.addDefault("labels.shop", "&e&l» Shop");
+        c.addDefault("labels.sellgui", "&6&lSellGUI");
         c.addDefault("labels.spawn", "&2&l» Spawn");
         c.addDefault("labels.mystats", "&6&l» My Stats");
         c.addDefault("labels.back", "&7< Back");
@@ -242,13 +251,14 @@ public class PlayerTool extends JavaPlugin implements Listener {
         c.addDefault("labels.acceptrequest", "&a&lAccept request");
         c.addDefault("labels.denyrequest", "&c&lDeny request");
         c.addDefault("labels.cancelmyrequest", "&7Cancel my request");
-        c.addDefault("tooltips.homes", "&7Apne homes dekhein aur teleport karein");
-        c.addDefault("tooltips.warps", "&7Server warps par jaayein");
-        c.addDefault("tooltips.teleport", "&7Player ke paas ya use apne paas bulayein");
-        c.addDefault("tooltips.deathback", "&7Last death location par wapas jaayein");
-        c.addDefault("tooltips.kits", "&7Kits claim karein");
-        c.addDefault("tooltips.spawn", "&7Spawn par teleport");
-        c.addDefault("tooltips.mystats", "&7Apne stats dekhein");
+        c.addDefault("tooltips.homes", "&7View your homes and teleport to them");
+        c.addDefault("tooltips.warps", "&7Teleport to server warps");
+        c.addDefault("tooltips.teleport", "&7Teleport to a player or bring them to you");
+        c.addDefault("tooltips.deathback", "&7Return to your last death location");
+        c.addDefault("tooltips.shop", "&7Open the shop or sell your items");
+        c.addDefault("tooltips.sellgui", "&7Sell items from your inventory");
+        c.addDefault("tooltips.spawn", "&7Teleport to spawn");
+        c.addDefault("tooltips.mystats", "&7View your stats");
         c.options().copyDefaults(true);
         saveConfig();
     }
@@ -293,14 +303,14 @@ public class PlayerTool extends JavaPlugin implements Listener {
             p.showDialog(d);
             return true;
         } catch (Throwable t) {
-            getLogger().warning("Dialog failed, chest menu use hoga: " + t);
+            getLogger().warning("Dialog failed, using chest menu: " + t);
             return false;
         }
     }
 
     private void open(Player p, String title, String body, List<Button> buttons) {
         if (buttons.isEmpty()) {
-            p.sendMessage(title + ": abhi kuch nahi hai.");
+            p.sendMessage(title + ": nothing here yet.");
             return;
         }
         String cfgBody = getConfig().getString("bodies." + key(title));
