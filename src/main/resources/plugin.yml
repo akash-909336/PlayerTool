@@ -1,0 +1,5 @@
+name: PlayerTool
+version: 1.0
+main: me.playertool.PlayerTool
+api-version: '1.21'
+depend: [Essentials, floodgate]
